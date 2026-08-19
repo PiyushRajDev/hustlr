@@ -1,0 +1,93 @@
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id               String              @id @default(cuid())
+  clerkId          String              @unique
+  email            String?
+  name             String?
+  leetcodeUsername String
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+  memberships      GroupMember[]
+  snapshots        LeetcodeSnapshot[]
+  results          ChallengeResult[]
+  createdGroups    Group[]
+}
+
+model Group {
+  id                    String           @id @default(cuid())
+  name                  String
+  inviteCode            String           @unique
+  createdByUserId       String
+  createdBy             User             @relation(fields: [createdByUserId], references: [id], onDelete: Cascade)
+  defaultEasyRequired   Int              @default(1)
+  defaultMediumRequired Int              @default(1)
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+  members               GroupMember[]
+  challenges            DailyChallenge[]
+}
+
+model GroupMember {
+  id        String   @id @default(cuid())
+  userId    String
+  groupId   String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  joinedAt  DateTime @default(now())
+
+  @@unique([userId, groupId])
+}
+
+model DailyChallenge {
+  id             String            @id @default(cuid())
+  groupId        String
+  group          Group             @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  date           String            // YYYY-MM-DD (IST)
+  easyRequired   Int               @default(1)
+  mediumRequired Int               @default(1)
+  deadline       DateTime
+  createdAt      DateTime          @default(now())
+  results        ChallengeResult[]
+
+  @@unique([groupId, date])
+}
+
+model LeetcodeSnapshot {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date         String   // YYYY-MM-DD (IST)
+  easySolved   Int
+  mediumSolved Int
+  hardSolved   Int
+  createdAt    DateTime @default(now())
+
+  @@unique([userId, date])
+}
+
+model ChallengeResult {
+  id               String         @id @default(cuid())
+  userId           String
+  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dailyChallengeId String
+  dailyChallenge   DailyChallenge @relation(fields: [dailyChallengeId], references: [id], onDelete: Cascade)
+  completed        Boolean
+  easyDelta        Int            @default(0)
+  mediumDelta      Int            @default(0)
+  hardDelta        Int            @default(0)
+  streakDay        Int            @default(0)
+  pointsAwarded    Int            @default(0)
+  roast            String?
+  createdAt        DateTime       @default(now())
+
+  @@unique([userId, dailyChallengeId])
+}
