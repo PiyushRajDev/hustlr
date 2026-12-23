@@ -3,7 +3,6 @@ import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { getGroupLeaderboard } from "@/lib/groups";
 import CopyInviteButton from "@/components/CopyInviteButton";
-import ManualEvaluationButton from "@/components/ManualEvaluationButton";
 import { Trophy, Flame, Target, ArrowLeft, CheckCircle2, Clock, ShieldAlert, Award } from "lucide-react";
 
 interface GroupPageProps {
@@ -20,7 +19,9 @@ export default async function GroupDetailPage({ params }: GroupPageProps) {
 
   const groupData = await getGroupLeaderboard(groupId);
 
-  if (!groupData) {
+  // Same response either way, so this page does not reveal which groups exist.
+  const isMember = groupData?.group.members.some((m) => m.user.clerkId === clerkId);
+  if (!groupData || !isMember) {
     notFound();
   }
 
@@ -53,7 +54,6 @@ export default async function GroupDetailPage({ params }: GroupPageProps) {
 
           <div className="flex items-center gap-3">
             <CopyInviteButton inviteCode={group.inviteCode} />
-            <ManualEvaluationButton />
           </div>
         </div>
 

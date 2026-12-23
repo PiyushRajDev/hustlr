@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isCronAuthorized } from "@/lib/cron-auth";
 import { runDailyEvaluation } from "@/lib/evaluation/evaluator";
 
 export const maxDuration = 60;
@@ -14,21 +15,8 @@ export async function POST(req: NextRequest) {
 
 async function handleCron(req: NextRequest) {
   try {
-    const authHeader = req.headers.get("authorization");
-    const secretParam = req.nextUrl.searchParams.get("secret");
-    const cronSecret = process.env.CRON_SECRET;
-
-    // Verify secret header or query param if CRON_SECRET is configured
-    if (cronSecret) {
-      const isHeaderValid = authHeader === `Bearer ${cronSecret}`;
-      const isParamValid = secretParam === cronSecret;
-
-      if (!isHeaderValid && !isParamValid) {
-        return NextResponse.json(
-          { error: "Unauthorized: Invalid CRON_SECRET" },
-          { status: 401 }
-        );
-      }
+    if (!isCronAuthorized(req.headers.get("authorization"), process.env.CRON_SECRET)) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const summary = await runDailyEvaluation();

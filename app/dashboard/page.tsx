@@ -5,7 +5,6 @@ import { upsertClerkUser, getCurrentDbUser } from "@/lib/user";
 import { prisma } from "@/lib/prisma";
 import CreateGroupModal from "@/components/CreateGroupModal";
 import JoinGroupModal from "@/components/JoinGroupModal";
-import ManualEvaluationButton from "@/components/ManualEvaluationButton";
 import { Flame, Trophy, Users, ShieldAlert, ArrowRight, Target, AlertTriangle, ExternalLink } from "lucide-react";
 
 export default async function DashboardPage() {
@@ -113,7 +112,6 @@ export default async function DashboardPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <ManualEvaluationButton />
           <JoinGroupModal />
           <CreateGroupModal />
         </div>
