@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { isCronAuthorized } from "../lib/cron-auth";
 import { getISTDateString, getPreviousISTDateString } from "../lib/date";
 import { scoreDay } from "../lib/evaluation/score";
+import { bestCurrentStreak, countStreak } from "../lib/evaluation/streak";
 
 const solved = (easySolved: number, mediumSolved: number, hardSolved = 0) => ({
   easySolved,
@@ -54,4 +55,24 @@ test("the cron endpoint stays closed when no secret is configured", () => {
   assert.equal(isCronAuthorized(null, "s3cret"), false);
   assert.equal(isCronAuthorized("Bearer wrong!", "s3cret"), false);
   assert.equal(isCronAuthorized("Bearer s3cret", "s3cret"), true);
+});
+
+test("a streak counts completed days back to the last miss", () => {
+  const days = (...completed: boolean[]) => completed.map((done) => ({ completed: done }));
+  assert.equal(countStreak(days(true, true, false, true)), 2);
+  assert.equal(countStreak(days(false, true, true)), 0);
+  assert.equal(countStreak(days(true, true, true)), 3);
+  assert.equal(countStreak([]), 0);
+});
+
+test("the dashboard shows the best group's streak, whichever group was scored last", () => {
+  const day = (groupId: string, completed: boolean) => ({ completed, dailyChallenge: { groupId } });
+  const results = [
+    day("a", false), day("b", true),
+    day("a", true), day("b", true),
+    day("a", true), day("b", false),
+  ];
+  assert.equal(bestCurrentStreak(results), 2);
+  assert.equal(bestCurrentStreak([...results].reverse().slice(0, 1)), 0);
+  assert.equal(bestCurrentStreak([]), 0);
 });

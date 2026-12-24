@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { upsertClerkUser, getCurrentDbUser } from "@/lib/user";
 import { prisma } from "@/lib/prisma";
+import { bestCurrentStreak } from "@/lib/evaluation/streak";
 import CreateGroupModal from "@/components/CreateGroupModal";
 import JoinGroupModal from "@/components/JoinGroupModal";
 import { Flame, Trophy, Users, ShieldAlert, ArrowRight, Target, AlertTriangle, ExternalLink } from "lucide-react";
@@ -23,14 +24,14 @@ export default async function DashboardPage() {
     dbUser = await upsertClerkUser(clerkId, primaryEmail, fullName);
   }
 
-  // Calculate total points and current streak
   const userResults = await prisma.challengeResult.findMany({
     where: { userId: dbUser.id },
-    orderBy: { createdAt: "desc" },
+    include: { dailyChallenge: { select: { groupId: true } } },
+    orderBy: { dailyChallenge: { date: "desc" } },
   });
 
   const totalPoints = userResults.reduce((sum, r) => sum + r.pointsAwarded, 0);
-  const currentStreak = userResults[0]?.streakDay ?? 0;
+  const currentStreak = bestCurrentStreak(userResults);
 
   const groups = dbUser.memberships.map((m) => m.group);
 
@@ -92,7 +93,7 @@ export default async function DashboardPage() {
               <Flame className="w-5 h-5 fill-amber-400" />
             </div>
             <div>
-              <div className="text-xs text-gray-400 font-medium">Current Streak</div>
+              <div className="text-xs text-gray-400 font-medium">Best Current Streak</div>
               <div className="text-xl font-extrabold text-white">{currentStreak} Days</div>
             </div>
           </div>

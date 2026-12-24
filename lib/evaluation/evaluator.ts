@@ -2,6 +2,7 @@ import { prisma } from "../prisma";
 import { getLeetcodeService } from "../leetcode";
 import { getISTDateString, getPreviousISTDateString } from "../date";
 import { getRandomRoast } from "../roasts";
+import { countStreak } from "./streak";
 import { scoreDay } from "./score";
 
 export interface EvaluationSummary {
@@ -157,15 +158,16 @@ export async function runDailyEvaluation(): Promise<EvaluationSummary> {
 
       // Streaks belong to a group. Looking at all of a user's results would
       // pick up today's result from another group and count today twice.
-      const lastResult = await prisma.challengeResult.findFirst({
+      const earlierResults = await prisma.challengeResult.findMany({
         where: {
           userId: user.id,
           dailyChallenge: { groupId: group.id, date: { lt: todayStr } },
         },
+        select: { completed: true },
         orderBy: { dailyChallenge: { date: "desc" } },
       });
 
-      const score = scoreDay(todaySnap, yesterdaySnap, challenge, lastResult?.streakDay ?? 0);
+      const score = scoreDay(todaySnap, yesterdaySnap, challenge, countStreak(earlierResults));
       const result = { ...score, roast: score.completed ? null : getRandomRoast() };
 
       if (score.completed) summary.hits++;

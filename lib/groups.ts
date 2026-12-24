@@ -1,3 +1,4 @@
+import { countStreak } from "./evaluation/streak";
 import { prisma } from "./prisma";
 import { getISTDateString } from "./date";
 
@@ -119,8 +120,7 @@ export async function getGroupLeaderboard(groupId: string) {
   const memberStats = group.members.map((member) => {
     const user = member.user;
     const totalPoints = user.results.reduce((sum: number, r: { pointsAwarded: number }) => sum + r.pointsAwarded, 0);
-    const latestResult = user.results[0];
-    const currentStreak = latestResult ? latestResult.streakDay : 0;
+    const currentStreak = countStreak(user.results);
     const latestSnapshot = user.snapshots[0];
 
     const todayResult = user.results.find(
