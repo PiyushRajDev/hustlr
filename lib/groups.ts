@@ -86,12 +86,14 @@ export async function getGroupLeaderboard(groupId: string) {
         include: {
           user: {
             include: {
+              // Only this group's results, so points from other groups don't count.
               results: {
+                where: { dailyChallenge: { groupId } },
                 include: {
                   dailyChallenge: true,
                 },
                 orderBy: {
-                  createdAt: "desc",
+                  dailyChallenge: { date: "desc" },
                 },
               },
               snapshots: {

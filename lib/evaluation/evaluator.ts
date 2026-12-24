@@ -2,6 +2,7 @@ import { prisma } from "../prisma";
 import { getLeetcodeService } from "../leetcode";
 import { getISTDateString, getPreviousISTDateString } from "../date";
 import { getRandomRoast } from "../roasts";
+import { scoreDay } from "./score";
 
 export interface EvaluationSummary {
   todayStr: string;
@@ -154,41 +155,21 @@ export async function runDailyEvaluation(): Promise<EvaluationSummary> {
         continue;
       }
 
-      // Snapshot diffing
-      const easyDelta = Math.max(0, todaySnap.easySolved - yesterdaySnap.easySolved);
-      const mediumDelta = Math.max(0, todaySnap.mediumSolved - yesterdaySnap.mediumSolved);
-      const hardDelta = Math.max(0, todaySnap.hardSolved - yesterdaySnap.hardSolved);
-
-      const completed = easyDelta >= challenge.easyRequired && mediumDelta >= challenge.mediumRequired;
-
-      const solvePoints = easyDelta * 10 + mediumDelta * 20 + hardDelta * 40;
-
-      // Get latest previous challenge result for streak calculation (excluding today's challenge if re-running)
+      // Streaks belong to a group. Looking at all of a user's results would
+      // pick up today's result from another group and count today twice.
       const lastResult = await prisma.challengeResult.findFirst({
         where: {
           userId: user.id,
-          dailyChallengeId: { not: challenge.id },
+          dailyChallenge: { groupId: group.id, date: { lt: todayStr } },
         },
-        orderBy: { createdAt: "desc" },
+        orderBy: { dailyChallenge: { date: "desc" } },
       });
 
-      const prevStreak = lastResult ? lastResult.streakDay : 0;
+      const score = scoreDay(todaySnap, yesterdaySnap, challenge, lastResult?.streakDay ?? 0);
+      const result = { ...score, roast: score.completed ? null : getRandomRoast() };
 
-      let streakDay = 0;
-      let pointsAwarded = 0;
-      let roast: string | null = null;
-
-      if (completed) {
-        streakDay = prevStreak + 1;
-        const streakBonus = streakDay % 7 === 0 ? 20 : 0;
-        pointsAwarded = solvePoints + streakBonus;
-        summary.hits++;
-      } else {
-        streakDay = 0;
-        pointsAwarded = solvePoints - 20; // Penalty for missed day
-        roast = getRandomRoast();
-        summary.misses++;
-      }
+      if (score.completed) summary.hits++;
+      else summary.misses++;
 
       await prisma.challengeResult.upsert({
         where: {
@@ -197,25 +178,11 @@ export async function runDailyEvaluation(): Promise<EvaluationSummary> {
             dailyChallengeId: challenge.id,
           },
         },
-        update: {
-          completed,
-          easyDelta,
-          mediumDelta,
-          hardDelta,
-          streakDay,
-          pointsAwarded,
-          roast,
-        },
+        update: result,
         create: {
           userId: user.id,
           dailyChallengeId: challenge.id,
-          completed,
-          easyDelta,
-          mediumDelta,
-          hardDelta,
-          streakDay,
-          pointsAwarded,
-          roast,
+          ...result,
         },
       });
 
