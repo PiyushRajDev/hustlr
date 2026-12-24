@@ -10,3 +10,7 @@ coverage/
 *.log
 .DS_Store
 *.tsbuildinfo
+
+# Local AI assistant files
+.agents/
+skills-lock.json
